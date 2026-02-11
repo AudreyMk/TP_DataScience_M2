@@ -1,0 +1,55 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+env/
+ENV/
+.venv
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Données générées (ne pas commit les datasets)
+stored_datasets/
+stored_datasets_clean/
+stored_datasets_clean_group/
+data/
+
+# Modèles entraînés (fichiers lourds)
+models_lr/
+models_rf/
+best_models/
+models/
+*.joblib
+*.pkl
+*.pickle
+
+# Fichiers temporaires
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Jupyter Notebooks (si tu en utilises)
+.ipynb_checkpoints/
+
+# FastAPI
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Fichiers système Windows
+desktop.ini

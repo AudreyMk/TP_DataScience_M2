@@ -1,0 +1,189 @@
+FastAPI – Parcours Data Scientist
+5 TPs (1 projet fil rouge en 5 phases)
+Ayedesso
+10 février 2026
+Cadre commun (valable pour les 5 TPs)
+Objectif pédagogique
+Construire un même produit (une API FastAPI) découpé en 5 phases d’un projet data : Clean
+→ EDA → Multivarié → ML Baseline → ML Avancé. Chaque TP ajoute une spécialité, tout
+en réutilisant l’ossature et les conventions.
+Base de données : fournie par génération (zéro chasse aux datasets)
+Pour chaque TP, la base de données est fournie par l’API via un endpoint obligatoire :
+POST /dataset/generate avec phase, seed, n
+Le dataset est reproductible (même seed ⇒ même dataset) et renvoie un dataset_id réutilisable dans les endpoints du TP.
+Contrat d’API (enveloppe standard)
+Tous les endpoints de phase consomment/retournent des structures respectant le même format
+logique :
+— Request : meta (dataset_id, schema_version), data (records), params (spécifiques)
+— Response : meta, result, report, artifacts
+Règles de structuration (non négociables)
+— Toute logique data/science est dans un service (pas dans le router).
+— Tout est testable via /docs.
+— Chaque phase a son routeur : /clean/*, /eda/*, /mv/*, /ml/*, /ml2/*.
+1
+FastAPI – Parcours Data Scientist (5 TPs) 2
+1 TP1 – API Nettoyage & Préparation (phase clean)
+Contextualisation
+Construire une API qui transforme une table sale (missing values, doublons, types incohérents,
+outliers) en table préparée pour la suite.
+Base de données (générée)
+POST /dataset/generate avec phase="clean" génère un dataset avec :
+— Numériques : x1, x2, x3
+— Catégorielle : segment ∈ {"A","B","C"}
+— (optionnel) Cible : target ∈ {0, 1}
+Défauts injectés :
+— Missing values : 10–20% selon colonnes
+— Doublons : 1–5%
+— Outliers : 1–3% extrêmes
+— Types cassés : quelques valeurs non numériques dans x2 (ex : "oops")
+Endpoints à implémenter
+1. POST /dataset/generate
+Entrée : {phase, seed, n}
+Sortie : dataset_id, colonnes, data_sample (max 20 lignes)
+2. POST /clean/fit
+But : apprendre un “nettoyeur” (pipeline) à partir des données brutes.
+Params (exemples) :
+— impute_strategy : mean | median
+— outlier_strategy : clip | remove
+— categorical_strategy : one_hot | ordinal
+Sortie : cleaner_id + résumé des règles apprises + rapport qualité (avant).
+3. POST /clean/transform
+But : appliquer le pipeline appris et retourner la table préparée (ou un processed_dataset_id).
+Sortie attendue : compteurs (imputations, doublons supprimés, outliers traités) + données préparées.
+4. GET /clean/report/{dataset_id}
+But : rapport qualité sans transformation (missing rate, doublons, outliers, types détectés).
+Livrables
+— Router clean + service de nettoyage + schémas Pydantic
+— Démonstration via /docs avec au moins un exemple de requête valide
+— Réponses conformes à l’enveloppe standard
+Évaluation
+— 30% Contrat API (validation + erreurs lisibles)
+— 30% Nettoyage (missing + doublons + types + outliers)
+FastAPI – Parcours Data Scientist (5 TPs) 3
+— 20% Traçabilité (report avant/après + compteurs)
+— 20% Qualité code (router/service séparés)
+FastAPI – Parcours Data Scientist (5 TPs) 4
+2 TP2 – API EDA : statistiques descriptives & graphiques (phase
+eda)
+Contextualisation
+Construire une API qui produit des résumés statistiques et des graphiques (artefacts) utilisables sans notebook.
+Base de données (générée)
+POST /dataset/generate avec phase="eda" génère :
+— Numériques : age, income, spend, visits
+— Catégorielles : segment ∈ {"A","B","C"}, channel ∈ {"web","store","app"}
+— (optionnel) churn (0/1) pour cohérence (non utilisé ici)
+Défauts injectés : NA légers (5–10%) + outliers (1–2%) sur income.
+Endpoints à implémenter
+1. POST /eda/summary
+Sortie : statistiques par variable (count, mean, std, min, max, quantiles) + missing_rate.
+2. POST /eda/groupby
+Params : by (ex : "segment") + metrics (ex : ["mean","median"])
+Sortie : tableau agrégé (records).
+3. POST /eda/correlation
+Sortie : matrice de corrélation (Pearson) + top paires corrélées.
+4. POST /eda/plots
+Sortie : artifacts (format recommandé : Plotly JSON) :
+— histogramme (variable numérique)
+— boxplot par segment (ex : income par segment)
+— barplot (distribution d’une variable catégorielle)
+Livrables
+— Router eda + service EDA + schémas Pydantic
+— Artifacts renvoyés dans artifacts (pas besoin d’images)
+Évaluation (indicative)
+— Qualité des stats (justes + bien structurées)
+— Graphiques exploitables (artefacts)
+— Gestion des NA et robustesse
+FastAPI – Parcours Data Scientist (5 TPs) 5
+3 TP3 – API Analyse multivariée : PCA & clustering (phase mv)
+Contextualisation
+Exposer des méthodes multivariées via API et rendre les résultats interprétables (pas juste des
+matrices).
+Base de données (générée)
+POST /dataset/generate avec phase="mv" génère :
+— 8 variables numériques : x1..x8
+— Structure : 3 clusters simulés + colinéarité (ex : x5 ≈ x1 + bruit)
+— NA faibles (2–5%), pas de target
+Endpoints à implémenter
+1. POST /mv/pca/fit_transform
+Params : n_components (2 à 5), scale (bool)
+Sortie :
+— projection PC1..PCk (records)
+— explained_variance_ratio
+— loadings (contributions des variables)
+2. POST /mv/cluster/kmeans
+Params : k (2 à 6), scale (bool)
+Sortie : labels par ligne + centroids + silhouette (si possible).
+3. GET /mv/report/{dataset_id}
+Sortie : mini-rapport interprétable :
+— top variables sur PC1/PC2 (top loadings)
+— tailles des clusters
+Livrables
+— Router mv + service multivarié + schémas Pydantic
+— Résultats interprétables (pas uniquement des arrays bruts)
+FastAPI – Parcours Data Scientist (5 TPs) 6
+4 TP4 – API ML Baseline : entraînement, métriques, prédiction
+(phase ml)
+Contextualisation
+Construire une API qui entraîne un modèle supervisé baseline, expose les métriques et fournit
+des prédictions sur de nouvelles données.
+Base de données (générée)
+POST /dataset/generate avec phase="ml" génère (classification binaire) :
+— Numériques : x1..x6
+— Catégorielle : segment (A/B/C)
+— Cible : target (0/1)
+— Déséquilibre contrôlé (ex : 70/30) + bruit
+— Split reproductible via seed
+Endpoints à implémenter
+1. POST /ml/train
+Params : model_type ∈ {"logreg","rf"}
+Sortie : model_id + métriques train/valid + features utilisées.
+2. GET /ml/metrics/{model_id}
+Sortie : accuracy, precision, recall, f1, AUC (si possible).
+3. POST /ml/predict
+Body : params.model_id + data (sans target)
+Sortie : pred + proba (si disponible).
+4. GET /ml/model-info/{model_id}
+Sortie : hyperparams, date, dataset_id, preprocessing appliqué.
+Livrables
+— Sérialisation du modèle (models/) + chargement
+— Pipeline preprocessing cohérent (cat + imputation ; peut réutiliser TP1)
+FastAPI – Parcours Data Scientist (5 TPs) 7
+5 TP5 – API ML Avancé : tuning & explicabilité (phase ml2)
+Contextualisation
+Passer de “ça marche” à “c’est défendable” :
+— optimiser proprement (CV + recherche d’hyperparamètres)
+— expliquer un modèle (global + local)
+Base de données (générée)
+Réutiliser le dataset du TP4 via son dataset_id (recommandé), ou générer un dataset identique
+via phase="ml2". Reproductibilité via seed obligatoire.
+Endpoints à implémenter
+1. POST /ml2/tune
+Params :
+— model_type ∈ {"logreg","rf"}
+— search ∈ {"grid","random"}
+— cv (3 ou 5)
+Sortie :
+— best_model_id
+— best_params
+— cv_results_summary (top 5 configs)
+2. GET /ml2/feature-importance/{model_id}
+Sortie : top features + valeurs
+— RF : importance native
+— LogReg : coefficients (standardisés si possible)
+3. POST /ml2/permutation-importance
+Params : n_repeats
+Sortie : importance par permutation (modèle-agnostique).
+4. POST /ml2/explain-instance
+Body : une ligne de features
+Sortie : explication locale simple
+— LogReg : contribution ≈ coef × valeur (après preprocessing)
+— RF : approximation via permutation locale (simple)
+Livrables
+— Tuning avec CV (pas de tuning “au hasard”)
+— Explication exploitable : top 5 facteurs qui poussent vers 1 ou vers 0
+FastAPI – Parcours Data Scientist (5 TPs) 8
+Récapitulatif (ce que l’étudiant a toujours pour chaque TP)
+— Une base fournie par l’API : POST /dataset/generate avec phase, seed, n
+— Un dataset_id réutilisable
+— Des endpoints de phase clairement listés
+— Une structure de réponse standardisée (meta/result/report/artifacts
